@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>คำนวณมิเตอร์ไฟฟ้า Gen 2 (1Ø / 3Ø)</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --text: #0f172a;
+    --muted: #475569;
+    --accent: #1d4ed8;
+    --ok-bg: #dcfce7;
+    --ok-fg: #166534;
+    --bad-bg: #fee2e2;
+    --bad-fg: #991b1b;
+    --border: #cbd5e1;
+  }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+  body { margin: 0; padding: 12px; background: var(--bg); color: var(--text); }
+  .app { max-width: 520px; margin: 0 auto; }
+  h1 { font-size: 1.1rem; margin: 0 0 10px; text-align: center; }
+
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .tab-btn {
+    padding: 10px; border: 1px solid var(--border); border-radius: 10px;
+    background: var(--card); color: var(--text); font-weight: 700; font-size: 0.95rem; cursor: pointer;
+  }
+  .tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  .panel { display: none; background: var(--card); border-radius: 14px; padding: 14px; border: 1px solid var(--border); }
+  .panel.active { display: block; }
+
+  .ct-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .ct-btn {
+    padding: 10px; border: 1px solid var(--border); border-radius: 10px;
+    background: #f8fafc; color: var(--text); font-weight: 700; font-size: 0.92rem; cursor: pointer;
+  }
+  .ct-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  .ct-box {
+    display: none; background: #eff6ff; border: 1px solid #bfdbfe;
+    border-radius: 10px; padding: 10px; margin-bottom: 10px;
+  }
+  .ct-box.show { display: block; }
+  .ct-size-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+  .size-btn {
+    padding: 9px; border: 1px solid #93c5fd; border-radius: 8px;
+    background: #fff; color: #1e3a8a; font-weight: 800; font-size: 0.92rem; cursor: pointer;
+  }
+  .size-btn.active { background: #1e40af; color: #fff; border-color: #1e40af; }
+
+  .ct-calc-box {
+    margin-top: 8px; padding: 8px 10px; border-radius: 8px;
+    background: #fff; border: 1px dashed #93c5fd; font-size: 0.84rem;
+  }
+  .ct-grid-3 {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+    margin-top: 5px; font-weight: 700; color: #1e3a8a;
+  }
+  .ct-check-status {
+    margin-top: 8px; padding: 7px 10px; border-radius: 6px;
+    font-size: 0.84rem; font-weight: 700; text-align: center;
+  }
+  .ct-check-status.ok { background: var(--ok-bg); color: var(--ok-fg); }
+  .ct-check-status.bad { background: var(--bad-bg); color: var(--bad-fg); }
+  .ct-check-status.idle { background: #e2e8f0; color: #334155; }
+
+  .group-title { font-size: 0.82rem; font-weight: 700; color: var(--muted); margin: 10px 0 5px; }
+  .row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .field { display: flex; flex-direction: column; margin-bottom: 8px; }
+  .field label { font-size: 0.78rem; color: var(--muted); margin-bottom: 3px; }
+  input, select {
+    width: 100%; padding: 9px 10px; border: 1px solid var(--border);
+    border-radius: 8px; font-size: 0.95rem; background: #fff;
+  }
+  input[readonly] { background: #f8fafc; font-weight: 700; color: #0f172a; }
+
+  .timer-box {
+    margin: 10px 0 12px; padding: 12px; border-radius: 12px;
+    background: #0f172a; color: #f8fafc;
+  }
+  .timer-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .timer-display {
+    font-size: 1.85rem; font-weight: 800; font-variant-numeric: tabular-nums;
+    letter-spacing: 0.5px; color: #38bdf8;
+  }
+  .lap-badge {
+    background: #1e293b; border: 1px solid #334155; padding: 6px 12px;
+    border-radius: 999px; font-size: 0.92rem; font-weight: 700; color: #fde047;
+  }
+  .timer-btns { display: grid; grid-template-columns: 1.2fr 1.2fr 0.8fr; gap: 8px; }
+  .t-btn {
+    padding: 12px 8px; border: none; border-radius: 10px;
+    font-size: 0.95rem; font-weight: 800; cursor: pointer;
+    touch-action: manipulation;
+  }
+  .t-start { background: #16a34a; color: #fff; }
+  .t-stop { background: #dc2626; color: #fff; }
+  .t-lap { background: #f59e0b; color: #0f172a; }
+  .t-lap:disabled { background: #334155; color: #64748b; cursor: not-allowed; }
+  .t-reset { background: #475569; color: #fff; }
+
+  .calc-btn {
+    width: 100%; padding: 12px; border: none; border-radius: 10px;
+    background: var(--accent); color: #fff; font-size: 1rem; font-weight: 700;
+    margin-top: 4px; cursor: pointer;
+  }
+  .result-box {
+    margin-top: 12px; padding: 12px; border-radius: 10px;
+    background: #f8fafc; border: 1px solid var(--border);
+  }
+  .res-line { display: flex; justify-content: space-between; margin: 5px 0; font-size: 0.9rem; }
+  .status {
+    margin-top: 10px; padding: 12px; border-radius: 8px;
+    text-align: center; font-weight: 800; font-size: 1.15rem;
+  }
+  .status.ok { background: var(--ok-bg); color: var(--ok-fg); }
+  .status.bad { background: var(--bad-bg); color: var(--bad-fg); }
+  .status.idle { background: #e2e8f0; color: #334155; }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>คำนวณมิเตอร์ไฟฟ้า (1Ø / 3Ø)</h1>
+
+  <div class="tabs">
+    <button type="button" class="tab-btn active" id="btn3p">3 เฟส (3Ø)</button>
+    <button type="button" class="tab-btn" id="btn1p">1 เฟส (1Ø)</button>
+  </div>
+
+  <!-- โหมด 3 เฟส -->
+  <div class="panel active" id="panel-3p">
+    <div class="ct-toggle">
+      <button type="button" class="ct-btn active" id="btn-no-ct">ไม่มี CT</button>
+      <button type="button" class="ct-btn" id="btn-has-ct">มี CT</button>
+    </div>
+
+    <div class="row-2">
+      <div class="field">
+        <label>หน่วยค่าคงที่</label>
+        <select id="ktype3">
+          <option value="rev_kwh">rev/kWh (รอบ/หน่วย)</option>
+          <option value="wh_rev">Kh (Wh/รอบ)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>ค่าคงที่มิเตอร์</label>
+        <input type="number" step="any" id="kval3" value="1000">
+      </div>
+    </div>
+
+    <div class="field">
+      <label>เผื่อเวลา (±วินาที)</label>
+      <input type="number" step="any" id="margin3" value="2">
+    </div>
+
+    <div class="group-title">แรงดัน (V)</div>
+    <div class="row-3">
+      <div class="field"><label>เฟส 1</label><input type="number" step="any" id="v1" value="230"></div>
+      <div class="field"><label>เฟส 2</label><input type="number" step="any" id="v2" value="230"></div>
+      <div class="field"><label>เฟส 3</label><input type="number" step="any" id="v3" value="230"></div>
+    </div>
+
+    <div class="group-title" id="current-group-title">กระแส (A)</div>
+    <div class="row-3">
+      <div class="field"><label>เฟส 1</label><input type="number" step="any" id="i1" value="0"></div>
+      <div class="field"><label>เฟส 2</label><input type="number" step="any" id="i2" value="0"></div>
+      <div class="field"><label>เฟส 3</label><input type="number" step="any" id="i3" value="0"></div>
+    </div>
+
+    <!-- กล่องตัวคูณ CT และตรวจสอบกับกระแสที่วัดจริง -->
+    <div class="ct-box" id="ct-panel">
+      <div class="group-title" style="margin-top:0;">เลือกขนาด CT</div>
+      <div class="ct-size-row">
+        <button type="button" class="size-btn active" id="ct-40">CT 40 (200A)</button>
+        <button type="button" class="size-btn" id="ct-80">CT 80 (400A)</button>
+      </div>
+
+      <div class="ct-calc-box">
+        <div>กระแสสายเมนคำนวณ (I_หน้าเครื่องวัด × <span id="ct-ratio-label">40</span>):</div>
+        <div class="ct-grid-3">
+          <span id="iline1-out">I1: 0.0 A</span>
+          <span id="iline2-out">I2: 0.0 A</span>
+          <span id="iline3-out">I3: 0.0 A</span>
+        </div>
+
+        <div class="group-title" style="margin-top:8px;">กรอกกระแสที่คล้องวัดจริง (A) เพื่อตรวจสอบ</div>
+        <div class="row-3" style="margin-top:4px;">
+          <div class="field" style="margin-bottom:0;"><label>วัดจริง เฟส 1</label><input type="number" step="any" id="ireal1" placeholder="A"></div>
+          <div class="field" style="margin-bottom:0;"><label>วัดจริง เฟส 2</label><input type="number" step="any" id="ireal2" placeholder="A"></div>
+          <div class="field" style="margin-bottom:0;"><label>วัดจริง เฟส 3</label><input type="number" step="any" id="ireal3" placeholder="A"></div>
+        </div>
+        <div class="ct-check-status idle" id="ct-check-out">รอป้อนกระแสที่วัดจริงเพื่อเปรียบเทียบ</div>
+      </div>
+    </div>
+
+    <div class="field"><label>PF</label><input type="number" step="any" id="pf3" value="0.85"></div>
+
+    <div class="timer-box">
+      <div class="timer-head">
+        <div class="timer-display" id="disp-3p">00.00 s</div>
+        <div class="lap-badge" id="lap-badge-3p">รอบ: 0</div>
+      </div>
+      <div class="timer-btns">
+        <button type="button" class="t-btn t-start" id="toggle-3p">เริ่มจับเวลา</button>
+        <button type="button" class="t-btn t-lap" id="lap-btn-3p" disabled>+1 รอบ (Lap)</button>
+        <button type="button" class="t-btn t-reset" id="reset-3p">รีเซ็ต</button>
+      </div>
+    </div>
+
+    <div class="row-2">
+      <div class="field"><label>รอบที่จับ (Rev)</label><input type="number" step="any" id="rev3" value="1"></div>
+      <div class="field"><label>วัดจริง (วินาที)</label><input type="number" step="any" id="tmeas3" placeholder="กรอกหรือจับเวลา"></div>
+    </div>
+
+    <div class="row-2">
+      <div class="field"><label>วินาที = คำนวณ</label><input type="text" id="tcalc3" readonly placeholder="-"></div>
+      <div class="field"><label>ส่วนต่าง (วินาที)</label><input type="text" id="tdiff3" readonly placeholder="-"></div>
+    </div>
+
+    <button type="button" class="calc-btn" id="calc-btn-3p">คำนวณ 3 เฟส</button>
+
+    <div class="result-box">
+      <div class="res-line"><span>กำลังไฟหน้าเครื่องวัดรวม (P):</span><strong id="p3-out">-</strong></div>
+      <div class="res-line"><span>ช่วงเวลาที่ยอมรับได้:</span><strong id="range3-out">-</strong></div>
+      <div class="status idle" id="st3">รอคำนวณ</div>
+    </div>
+  </div>
+
+  <!-- โหมด 1 เฟส -->
+  <div class="panel" id="panel-1p">
+    <div class="row-2">
+      <div class="field">
+        <label>หน่วยค่าคงที่</label>
+        <select id="ktype1">
+          <option value="rev_kwh">rev/kWh (รอบ/หน่วย)</option>
+          <option value="wh_rev">Kh (Wh/รอบ)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>ค่าคงที่มิเตอร์</label>
+        <input type="number" step="any" id="kval1" value="400">
+      </div>
+    </div>
+
+    <div class="row-3">
+      <div class="field"><label>แรงดัน (V)</label><input type="number" step="any" id="v1p" value="230"></div>
+      <div class="field"><label>กระแส (A)</label><input type="number" step="any" id="i1p" value="0"></div>
+      <div class="field"><label>PF</label><input type="number" step="any" id="pf1" value="0.85"></div>
+    </div>
+
+    <div class="field">
+      <label>เผื่อเวลา (±วินาที)</label>
+      <input type="number" step="any" id="margin1" value="2">
+    </div>
+
+    <div class="timer-box">
+      <div class="timer-head">
+        <div class="timer-display" id="disp-1p">00.00 s</div>
+        <div class="lap-badge" id="lap-badge-1p">รอบ: 0</div>
+      </div>
+      <div class="timer-btns">
+        <button type="button" class="t-btn t-start" id="toggle-1p">เริ่มจับเวลา</button>
+        <button type="button" class="t-btn t-lap" id="lap-btn-1p" disabled>+1 รอบ (Lap)</button>
+        <button type="button" class="t-btn t-reset" id="reset-1p">รีเซ็ต</button>
+      </div>
+    </div>
+
+    <div class="row-2">
+      <div class="field"><label>รอบที่จับ (Rev)</label><input type="number" step="any" id="rev1" value="1"></div>
+      <div class="field"><label>วัดจริง (วินาที)</label><input type="number" step="any" id="tmeas1" placeholder="กรอกหรือจับเวลา"></div>
+    </div>
+
+    <div class="row-2">
+      <div class="field"><label>วินาที = คำนวณ</label><input type="text" id="tcalc1" readonly placeholder="-"></div>
+      <div class="field"><label>ส่วนต่าง (วินาที)</label><input type="text" id="tdiff1" readonly placeholder="-"></div>
+    </div>
+
+    <button type="button" class="calc-btn" id="calc-btn-1p">คำนวณ 1 เฟส</button>
+
+    <div class="result-box">
+      <div class="res-line"><span>กำลังไฟจริง (P):</span><strong id="p1-out">-</strong></div>
+      <div class="res-line"><span>ช่วงเวลาที่ยอมรับได้:</span><strong id="range1-out">-</strong></div>
+      <div class="status idle" id="st1">รอคำนวณ</div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  let hasCt = false;
+  let ctSize = 40;
+
+  const timers = {
+    '3p': { running: false, startTime: 0, elapsed: 0, laps: 0, rafId: null },
+    '1p': { running: false, startTime: 0, elapsed: 0, laps: 0, rafId: null }
+  };
+
+  function switchTab(tab) {
+    document.getElementById('btn3p').classList.toggle('active', tab === '3p');
+    document.getElementById('btn1p').classList.toggle('active', tab === '1p');
+    document.getElementById('panel-3p').classList.toggle('active', tab === '3p');
+    document.getElementById('panel-1p').classList.toggle('active', tab === '1p');
+  }
+
+  function setCtMode(enableCt) {
+    hasCt = enableCt;
+    document.getElementById('btn-no-ct').classList.toggle('active', !hasCt);
+    document.getElementById('btn-has-ct').classList.toggle('active', hasCt);
+    document.getElementById('ct-panel').classList.toggle('show', hasCt);
+    document.getElementById('current-group-title').textContent = hasCt
+      ? 'กระแสหน้าเครื่องวัด (A) [กระแสน้อย]'
+      : 'กระแส (A)';
+    calc3Phase();
+  }
+
+  function selectCtSize(size) {
+    ctSize = size;
+    document.getElementById('ct-40').classList.toggle('active', ctSize === 40);
+    document.getElementById('ct-80').classList.toggle('active', ctSize === 80);
+    document.getElementById('ct-ratio-label').textContent = String(ctSize);
+    calc3Phase();
+  }
+
+  function updateTimerUI(mode) {
+    const t = timers[mode];
+    const sec = (t.elapsed / 1000).toFixed(2);
+    document.getElementById('disp-' + mode).textContent = sec.padStart(5, '0') + ' s';
+    document.getElementById('lap-badge-' + mode).textContent = 'รอบ: ' + t.laps;
+  }
+
+  function tickTimer(mode) {
+    const t = timers[mode];
+    if (!t.running) return;
+    t.elapsed = performance.now() - t.startTime;
+    updateTimerUI(mode);
+    t.rafId = requestAnimationFrame(function () { tickTimer(mode); });
+  }
+
+  function toggleTimer(mode) {
+    const t = timers[mode];
+    const btn = document.getElementById('toggle-' + mode);
+    const lapBtn = document.getElementById('lap-btn-' + mode);
+
+    if (!t.running) {
+      t.running = true;
+      t.startTime = performance.now() - t.elapsed;
+      btn.textContent = 'หยุด (Stop)';
+      btn.className = 't-btn t-stop';
+      lapBtn.disabled = false;
+      tickTimer(mode);
+    } else {
+      t.running = false;
+      cancelAnimationFrame(t.rafId);
+      t.elapsed = performance.now() - t.startTime;
+      updateTimerUI(mode);
+
+      btn.textContent = 'จับต่อ / เริ่ม';
+      btn.className = 't-btn t-start';
+      lapBtn.disabled = true;
+
+      const secVal = (t.elapsed / 1000).toFixed(2);
+      if (mode === '3p') {
+        document.getElementById('tmeas3').value = secVal;
+        if (t.laps > 0) document.getElementById('rev3').value = t.laps;
+        calc3Phase();
+      } else {
+        document.getElementById('tmeas1').value = secVal;
+        if (t.laps > 0) document.getElementById('rev1').value = t.laps;
+        calc1Phase();
+      }
+    }
+  }
+
+  function countLap(mode) {
+    const t = timers[mode];
+    if (!t.running) return;
+    t.laps += 1;
+    const currentSec = ((performance.now() - t.startTime) / 1000).toFixed(2);
+    updateTimerUI(mode);
+
+    if (mode === '3p') {
+      document.getElementById('rev3').value = t.laps;
+      document.getElementById('tmeas3').value = currentSec;
+      calc3Phase();
+    } else {
+      document.getElementById('rev1').value = t.laps;
+      document.getElementById('tmeas1').value = currentSec;
+      calc1Phase();
+    }
+  }
+
+  function resetTimer(mode) {
+    const t = timers[mode];
+    t.running = false;
+    cancelAnimationFrame(t.rafId);
+    t.elapsed = 0;
+    t.laps = 0;
+    updateTimerUI(mode);
+
+    const btn = document.getElementById('toggle-' + mode);
+    btn.textContent = 'เริ่มจับเวลา';
+    btn.className = 't-btn t-start';
+    document.getElementById('lap-btn-' + mode).disabled = true;
+  }
+
+  function getKhWhPerRev(type, val) {
+    if (val <= 0) return 0;
+    return type === 'rev_kwh' ? (1000.0 / val) : val;
+  }
+
+  function evaluateStatus(el, tMeas, minSec, maxSec) {
+    if (isNaN(tMeas) || tMeas <= 0) {
+      el.className = 'status idle';
+      el.textContent = 'รอค่าที่วัดจริง';
+      return;
+    }
+    if (tMeas >= minSec && tMeas <= maxSec) {
+      el.className = 'status ok';
+      el.textContent = 'ผ่าน';
+    } else if (tMeas < minSec) {
+      el.className = 'status bad';
+      el.textContent = 'เร็วไป';
+    } else {
+      el.className = 'status bad';
+      el.textContent = 'ช้าไป';
+    }
+  }
+
+  function checkCtCurrents(iLine1, iLine2, iLine3) {
+    const phases = [
+      { name: 'เฟส 1', calc: iLine1, raw: document.getElementById('ireal1').value },
+      { name: 'เฟส 2', calc: iLine2, raw: document.getElementById('ireal2').value },
+      { name: 'เฟส 3', calc: iLine3, raw: document.getElementById('ireal3').value }
+    ];
+    const checkEl = document.getElementById('ct-check-out');
+    const entered = phases.filter(function (p) { return p.raw !== '' && !isNaN(parseFloat(p.raw)); });
+
+    if (entered.length === 0) {
+      checkEl.className = 'ct-check-status idle';
+      checkEl.textContent = 'รอป้อนกระแสที่วัดจริงเพื่อเปรียบเทียบ';
+      return;
+    }
+
+    const results = entered.map(function (p) {
+      const realVal = parseFloat(p.raw);
+      const diff = realVal - p.calc;
+      const tolA = Math.max(2.0, p.calc * 0.05);
+      return { name: p.name, ok: Math.abs(diff) <= tolA, diff: diff };
+    });
+
+    const allOk = results.every(function (r) { return r.ok; });
+    if (allOk) {
+      checkEl.className = 'ct-check-status ok';
+      checkEl.textContent = 'กระแสสายเมนตรงกับที่วัดจริง';
+    } else {
+      const badList = results
+        .filter(function (r) { return !r.ok; })
+        .map(function (r) { return r.name + ' (' + (r.diff >= 0 ? '+' : '') + r.diff.toFixed(1) + 'A)'; })
+        .join(', ');
+      checkEl.className = 'ct-check-status bad';
+      checkEl.textContent = 'กระแสไม่ตรง: ' + badList;
+    }
+  }
+
+  function calc3Phase() {
+    const kh = getKhWhPerRev(document.getElementById('ktype3').value, parseFloat(document.getElementById('kval3').value) || 0);
+    const marginSec = Math.abs(parseFloat(document.getElementById('margin3').value) || 0);
+    const v1 = parseFloat(document.getElementById('v1').value) || 0;
+    const v2 = parseFloat(document.getElementById('v2').value) || 0;
+    const v3 = parseFloat(document.getElementById('v3').value) || 0;
+    const i1Meter = parseFloat(document.getElementById('i1').value) || 0;
+    const i2Meter = parseFloat(document.getElementById('i2').value) || 0;
+    const i3Meter = parseFloat(document.getElementById('i3').value) || 0;
+    const rev = parseFloat(document.getElementById('rev3').value) || 0;
+    const pf = parseFloat(document.getElementById('pf3').value) || 0;
+    const tMeasRaw = document.getElementById('tmeas3').value;
+    const tMeas = tMeasRaw === '' ? NaN : parseFloat(tMeasRaw);
+
+    if (hasCt) {
+      const iLine1 = i1Meter * ctSize;
+      const iLine2 = i2Meter * ctSize;
+      const iLine3 = i3Meter * ctSize;
+      document.getElementById('iline1-out').textContent = 'I1: ' + iLine1.toFixed(1) + ' A';
+      document.getElementById('iline2-out').textContent = 'I2: ' + iLine2.toFixed(1) + ' A';
+      document.getElementById('iline3-out').textContent = 'I3: ' + iLine3.toFixed(1) + ' A';
+      checkCtCurrents(iLine1, iLine2, iLine3);
+    }
+
+    const powerW = (v1 * i1Meter + v2 * i2Meter + v3 * i3Meter) * pf;
+    document.getElementById('p3-out').textContent = powerW.toFixed(2) + ' W';
+
+    if (powerW <= 0 || kh <= 0 || rev <= 0) {
+      document.getElementById('tcalc3').value = '-';
+      document.getElementById('tdiff3').value = '-';
+      document.getElementById('range3-out').textContent = '-';
+      const st = document.getElementById('st3');
+      st.className = 'status idle';
+      st.textContent = 'รอป้อนกระแสหรือพารามิเตอร์';
+      return;
+    }
+
+    const tCalc = (rev * kh * 3600.0) / powerW;
+    const minSec = Math.max(0, tCalc - marginSec);
+    const maxSec = tCalc + marginSec;
+
+    document.getElementById('tcalc3').value = tCalc.toFixed(2);
+    document.getElementById('range3-out').textContent = minSec.toFixed(2) + ' – ' + maxSec.toFixed(2) + ' s';
+
+    if (!isNaN(tMeas) && tMeas > 0) {
+      const tDiff = tMeas - tCalc;
+      document.getElementById('tdiff3').value = (tDiff >= 0 ? '+' : '') + tDiff.toFixed(2);
+    } else {
+      document.getElementById('tdiff3').value = '-';
+    }
+
+    evaluateStatus(document.getElementById('st3'), tMeas, minSec, maxSec);
+  }
+
+  function calc1Phase() {
+    const kh = getKhWhPerRev(document.getElementById('ktype1').value, parseFloat(document.getElementById('kval1').value) || 0);
+    const marginSec = Math.abs(parseFloat(document.getElementById('margin1').value) || 0);
+    const v = parseFloat(document.getElementById('v1p').value) || 0;
+    const i = parseFloat(document.getElementById('i1p').value) || 0;
+    const rev = parseFloat(document.getElementById('rev1').value) || 0;
+    const pf = parseFloat(document.getElementById('pf1').value) || 0;
+    const tMeasRaw = document.getElementById('tmeas1').value;
+    const tMeas = tMeasRaw === '' ? NaN : parseFloat(tMeasRaw);
+
+    const powerW = v * i * pf;
+    document.getElementById('p1-out').textContent = powerW.toFixed(1) + ' W';
+
+    if (powerW <= 0 || kh <= 0 || rev <= 0) {
+      document.getElementById('tcalc1').value = '-';
+      document.getElementById('tdiff1').value = '-';
+      document.getElementById('range1-out').textContent = '-';
+      const st = document.getElementById('st1');
+      st.className = 'status idle';
+      st.textContent = 'รอป้อนกระแสหรือพารามิเตอร์';
+      return;
+    }
+
+    const tCalc = (rev * kh * 3600.0) / powerW;
+    const minSec = Math.max(0, tCalc - marginSec);
+    const maxSec = tCalc + marginSec;
+
+    document.getElementById('tcalc1').value = tCalc.toFixed(2);
+    document.getElementById('range1-out').textContent = minSec.toFixed(2) + ' – ' + maxSec.toFixed(2) + ' s';
+
+    if (!isNaN(tMeas) && tMeas > 0) {
+      const tDiff = tMeas - tCalc;
+      document.getElementById('tdiff1').value = (tDiff >= 0 ? '+' : '') + tDiff.toFixed(2);
+    } else {
+      document.getElementById('tdiff1').value = '-';
+    }
+
+    evaluateStatus(document.getElementById('st1'), tMeas, minSec, maxSec);
+  }
+
+  document.getElementById('btn3p').addEventListener('click', function () { switchTab('3p'); });
+  document.getElementById('btn1p').addEventListener('click', function () { switchTab('1p'); });
+  document.getElementById('btn-no-ct').addEventListener('click', function () { setCtMode(false); });
+  document.getElementById('btn-has-ct').addEventListener('click', function () { setCtMode(true); });
+  document.getElementById('ct-40').addEventListener('click', function () { selectCtSize(40); });
+  document.getElementById('ct-80').addEventListener('click', function () { selectCtSize(80); });
+
+  document.getElementById('toggle-3p').addEventListener('click', function () { toggleTimer('3p'); });
+  document.getElementById('lap-btn-3p').addEventListener('click', function () { countLap('3p'); });
+  document.getElementById('reset-3p').addEventListener('click', function () { resetTimer('3p'); });
+  document.getElementById('calc-btn-3p').addEventListener('click', calc3Phase);
+
+  document.getElementById('toggle-1p').addEventListener('click', function () { toggleTimer('1p'); });
+  document.getElementById('lap-btn-1p').addEventListener('click', function () { countLap('1p'); });
+  document.getElementById('reset-1p').addEventListener('click', function () { resetTimer('1p'); });
+  document.getElementById('calc-btn-1p').addEventListener('click', calc1Phase);
+
+  ['ktype3', 'kval3', 'margin3', 'v1', 'v2', 'v3', 'i1', 'i2', 'i3', 'ireal1', 'ireal2', 'ireal3', 'pf3', 'rev3', 'tmeas3'].forEach(function (id) {
+    document.getElementById(id).addEventListener('input', calc3Phase);
+    document.getElementById(id).addEventListener('change', calc3Phase);
+  });
+  ['ktype1', 'kval1', 'margin1', 'v1p', 'i1p', 'pf1', 'rev1', 'tmeas1'].forEach(function (id) {
+    document.getElementById(id).addEventListener('input', calc1Phase);
+    document.getElementById(id).addEventListener('change', calc1Phase);
+  });
+
+  calc3Phase();
+  calc1Phase();
+});
+</script>
+</body>
+</html>
